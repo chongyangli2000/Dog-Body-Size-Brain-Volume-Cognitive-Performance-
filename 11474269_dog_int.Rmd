@@ -1,0 +1,792 @@
+---
+title: "11474269_PCHN63112"
+author: '11474269'
+date: "2024-05-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+# Abstract
+
+This data analysis brought together two dataset. One is from kaggle, named "dogs intelligence and size" https://www.kaggle.com/datasets/thedevastator/canine-intelligence-and-size. Another from a recent study focusing on the relationship between dog brain volume and domestication effect (Garamszegi, 2023). Dogs are human's best friends. Having a dog back home like me has tons of benefits, including increase amount of smile and time spent on sofa. Seriously, of course, dogs are also beneficial in facilitating anxiety and depression. Being curious about dog intelligence, I leveraged  those two datasets to explore the relationship between dog body size and intelligence to see if tiny dogs like Chikwawa are really as silly as how they look like. The role of brain volume, a solid predictor of dog intelligence, is also explored to further investigate the role of body size. Results failed to find a relationship between body size and intelligence and brain volume and intelligence. However, a linear regression found the relationship between brain volume and body size, which is absent in the original study (Garamszegi, 2023). This data analysis also challenges the validity of the measure adopted in the kaggle dataset (repetition needed to understand new commands) by suggesting that it is noisy and is highly associated with obedience. 
+
+
+# Introduction 
+
+Dogs are arguably adorable. Benefits of having dogs can arise from general contact with dogs, not just from owning them as pets. For instance, being around a pet dog can lead to reductions in cardiovascular and psychological indicators of anxiety (Friedmann et al., 1980). Additionally, dogs could expose people to immune-stimulating microorganisms, which can protect against allergies and autoimmune diseases, supporting the hygiene hypothesis (McNicholas et al., 2005). Dogs also serve as social support. One study found that wheelchair users had more positive social interactions with strangers when accompanied by a dog compared to when they were alone (Lane et al., 1998). Luckily, the variety of dog breeds also provide dog lovers with enormous amount of opportunity to make different furry friends. 
+
+In daily life, the size of dogs is the most obvious variation to most of us, while appearance could come second (Kirkwood, 2005). Studies have found that weight alone can serve as the index for body size among dogs while other parameters including BMI are generally not transferable from human to dogs due to the intra-breed variety (Voss et al., 2010). Among the smallest are toy and miniature breeds like the Toy Poodle, Papillon and Chihuahua, typically weighing between 5 to 12 pounds. Medium-sized dogs generally fall within the 10 to 55 pound range. Larger breeds, including shepherds and setters, often weigh between 70 to 100 pounds (Garamszegi, 2023).  
+
+In terms of the intelligence of dogs, underlining factor g has been investigated using various cognitive tasks, for example pattern separation and spatial memory tasks (Galsworthy et al., 2013; McGreevy et al., 2013). It is also linked with other factors including brain volume. For example, Horschler et al. (2019) showed strong relationship between dog executive function and absolute brain size. 
+
+However, dog body sizes, although found associated with brain volume, are not linked with intelligence (Hecht et al., 2019). I propose that the potential relationship between body size and intelligence would serve as a convenient parameter to understand dog intelligence. For dog lovers, this could also benefit them through providing information to help them choose dogs who are suitable for their lifestyles.
+
+Additionally, although found in other papers, in the original brain volume dataset that I chose, interestingly, the relationship between brain volume and body size is failed to be found by the researchers. 
+
+Therefore, this data analysis aims to explore a) the predictor role of body size to intelligence b) the potential role of brain volume in the relationship between body size and intelligence
+
+# Description of dataset
+
+Two datasets were used. One from kaggle, named "dogs intelligence and size" https://www.kaggle.com/datasets/thedevastator/canine-intelligence-and-size. Another from a recent study focusing on the relationship between dog brain volume and domestication effect (Garamszegi, 2023). 
+
+The former includes two tables, including information on dog body size (height and weight, both upper and lower range), and intelligence (measured by repetitions needed to understand new commands). The percentages of obedience at first command are also restored in intelligence table for each breed. 
+
+The body size data has five columns: a) breed: The breed of the dog, b) height_low_inches: the lower range of the height of the dog in inches, c)height_high_inches: The upper range of the height of the dog in inches, d) weight_low_lbs: The lower range of the weight of the dog in pounds, f) weight_high_lbs: The upper range of the weight of the dog in pounds. 
+
+The intelligence table also contains five columns: a) breed: The breed of the dog, b) classification: The size classification of the dog according to the American Kennel Club, c) obey: The probability that the breed obeys the first command, d) reps_lower: The lower limit of repetitions to understand new commands (as a measure of intelligence), e) reps_upper: The upper limit of repetitions to understand new commands (as a measure of intelligence).
+
+The second dataset is from Garamszegi (2023), a study focusing on the domestication effects on brain and body size of dogs as compared to wolves. The dataset contains information for each dog breed, including body mass (g), brain volume (CT scans, pre-processed data), genetic distance from the wolf and average age of death. 
+
+# Data analysis
+To answer the research 
+questions, I performed three parts of data analysis to explore the two datasets. In part one, due to the ordinal nature of the intelligence data, an ordinal regression model within the Bayesian framework was built to initially explore the relationship between repetition needed to understand new commands (a measure of intelligence) and weight (a measure of body size). A ordinal logistic regression model was also built to further investigate the relationship. 
+
+In part two, an ordinal logistic regression model was built with brain volume as DV and intelligence as IV to explore the potential predictor role of brain volume. A simple linear regression was then built to investigate the relationship between brain volume and body size, which seeks to replicate the findings in Garamszegi (2023) where they failed to report relationship between brain volume and body mass.
+
+In part three, an ordinal logistic regression model was build to explore the relationship between obey and the measure of intelligence (repetitions needed to understand new commands) and thus evaluate the validity of this measure.
+
+
+# Read the data
+```{r}
+library(naniar) # visualising missing data
+library(arsenal) # compare two values from two different data frames, used in data wrangling
+library(skimr) # summarise dataset
+library(DT) # summarise dataset
+library(GGally) # data visulisation
+library(plotly) # fancy 3d data visualisation and interactive plots
+library(lattice) # level plots for three or more numeric variable
+library(lme4) #building general linear models
+library(lmerTest) #for generating p-values for parameter estimates
+library(emmeans) # for pairwise comparison
+library(performance) #assumption check
+library(Hmisc) #correlation calculation
+library(broom) #tidy up model output
+library(ordinal) # for ordinal linear models
+library(pspearman) #spearman's rank order correlation
+library(polycor) #Polychoric Correlation for ordinal data
+library(MASS) # for ordinal logistic regression
+library(brms) # for sequential ordinal models within beyasian framework
+library(brant) # proportional odds assumption for ordinal logistic model
+library(visreg)# component and partial residual plots for checking linearity assumption of ordinal logistic model
+library(VGAM) # partial residual plots for checking linearity assumption of ordinal logistic model
+library(car) # partial residual plots for checking linearity assumption of ordinal logistic model
+library(see)
+library(tidyverse)
+```
+
+```{r}
+body <- read_csv("AKC_Breed_Info.csv")
+glimpse(body)
+```
+```{r}
+intel <- read_csv("dog_intelligence.csv")
+glimpse(intel)
+```
+```{r}
+brain <- read_csv("dog_brain_volumes.csv")
+glimpse(brain)
+```
+# Data wrangling
+
+## Choosing the columns I need
+```{r}
+intel <- intel %>% select(-c(Classification, index))
+
+glimpse(intel)
+```
+```{r}
+body <- body %>% select(-c(index, height_low_inches, height_high_inches))
+
+datatable(body) #summarise dataset using datatable function, which can generate a tidy table to view
+```
+
+
+```{r}
+brain <- brain %>% select(c(`Breed name`, `Brain volume (cm3)`))
+
+glimpse(brain)
+```
+## Exploraing missing data
+
+### Body
+body table first
+```{r}
+n_var_miss(body) 
+```
+The result of missing data check from n_var_miss says there is no missing data in body table. however, after mannually checking the data, the missing data appear to be displayed as "not found" instead. 
+
+So let's find "not found".
+```{r}
+# initialize an empty list to store the counts
+not_found_counts <- list()
+
+# list of columns to check for "not found"
+columns_to_check <- c("index", "Breed", "weight_low_lbs", "weight_high_lbs")
+
+# Loop through each column and count "not found" entries
+for (col in columns_to_check) {
+  not_found_counts[[col]] <- sum(body[[col]] == 'not found', na.rm = TRUE)
+}
+
+# print out the results
+print(not_found_counts)
+
+# okay, now we need to locate it
+
+# list of columns to check for "not found"
+columns_to_check <- c("weight_low_lbs", "weight_high_lbs")
+
+# filter rows with "not found" in any of the specified columns
+rows_with_not_found <- body %>%
+  filter(across(all_of(columns_to_check), ~ . == 'not found')) %>%
+  select(Breed, all_of(columns_to_check))
+
+# print out the breeds and corresponding columns with "not found" entries
+print(rows_with_not_found)
+
+```
+now i know that only Coton de Tulear has missing data, which was restored in the orignal dataset as "not found"
+
+### Intel
+Intel second, since it and body come from the same dataset
+```{r}
+n_var_miss(intel) # the n_var_miss function says one 
+```
+
+```{r}
+gg_miss_var(intel)
+```
+Visualisation of missing data shows more than 1, actually around 10, locating at obey column
+
+
+Then i want to find "not found" for intel as well since it and body come from the same dataset
+```{r}
+# iinitialize an empty list to store the counts
+not_found_counts <- list()
+
+# list of columns to check for "not found"
+columns_to_check <- c("index", "Breed", "weight_low_lbs", "weight_high_lbs")
+
+# loop through each column and count "not found" entries
+for (col in columns_to_check) {
+  not_found_counts[[col]] <- sum(intel[[col]] == 'not found', na.rm = TRUE)
+}
+
+# print out the results
+print(not_found_counts)
+```
+okay so zero "not found"
+
+
+after manually exploring the data using eyes, no other forms of display of missing data can be found. therefore moving on to locating NAs
+```{r}
+intel_missing <- intel %>% filter(is.na(obey))
+
+intel_missing
+```
+so a total of 11 breeds are missing obey values. I am not going to do anything with it just yet.
+
+
+### Brain
+Now it's brain's turn
+```{r}
+n_var_miss(brain) 
+```
+
+n_var_miss says zero. and again, after manually exploring the data, no other ways of NA display can be found
+
+### Dropping missing data
+Now let's drop rows with NA in weight and intelligence (reps) since they are major factors and the number of missing data is samll plus the missing pattern is quite random. Indeed, as suggested by Belin (2009), a) dropping missing data which consists of lower than 5% of the dataset should not have significant effect on linear models, b) "missing completely at random" means missing values are random subsamples of all values; in this case, Coton de Tulear's body data has all gone missing and therefore should be defined as missing completely at random.
+
+```{r}
+body <- drop_na(body)
+
+gg_miss_var(body)
+```
+
+## Converting variable types
+```{r}
+head(body)
+head(intel)
+head(brain)
+```
+in terms of body, it appears that Breed column should be factors while it is chr now. The repetition needed to understand new command column should be ordered factor since reps are ordinal data. However, I am not converting them until finishing visualisation since it'd be tricky to efficiently visualise two ordered factors.
+
+in terms of intel, again, breed should be factor while other should be numeric. Here, obey is represented by percentages, I however want to show decimals to facilitate further model building. There is another problem. The column obey is character rather than numeric, converting it directly can make all the value NAs. 
+
+in terms of brain, breed name should be converted into factor. 
+
+Apart from those mentioned above, column names need to be consistent in upper or lower cases to facilitate further analysis. There shouldnt be any spaces as well
+
+### Body
+```{r}
+body <- body %>%
+mutate(Breed = as.factor(Breed), # converting index and breed into factor
+       across(weight_low_lbs : weight_high_lbs, as.numeric)) %>% # converting other columns into numeric
+rename(breed = Breed)
+
+str(body) # have a look at the tibble again
+```
+
+The warnings (NAs introduced when mutating) are because "not found" (the way that the original dataset displays NA) is character rather than numeric, converting the column into numeric would change those non-numeric values to NAs. This should not affect anything. However, to double check that there is no other way of NA display, I here have a look at the location of those NAs.
+
+```{r}
+gg_miss_var(body)
+```
+oh we only found one row contains four missing values above (Coton de Tulear), but now the converting process generated two more, which means there must be some other ways of restoring NAs in the original dataset that I did not notice.
+
+
+```{r}
+columns_to_check <- c("weight_low_lbs", "weight_high_lbs")
+
+na_locations <- body %>%
+filter(across(all_of(columns_to_check), ~ is.na(.))) %>%
+select(breed, all_of(columns_to_check)) # identify rows with NA in specified columns
+
+print(na_locations) # print out the breeds and corresponding columns with NA entries
+```
+Lovely, now it says that Alaskan Malamute have NAs as well, I now want to check the original dataset to see what the values were.
+
+```{r}
+body_check <- read_csv("AKC_Breed_Info.csv") 
+
+AM <- body_check %>% filter(Breed == "Alaskan Malamute")
+
+AM
+```
+Right, so they were "na". 
+
+This inconsistency in restoring missing data would not affect further data visualisation or analysis since they were all converted to machine-readable NAs through the mutating process. This however does show how important consistency is in terms of restoring data as well as missing data.
+
+Drop this as well
+```{r}
+body <- drop_na(body)
+```
+
+### Intel
+Now converting columns for intel 
+```{r}
+intel <- intel %>%
+mutate(Breed = as.factor(Breed)) %>% 
+rename(breed = Breed)
+
+
+intel <- intel %>%
+mutate(obey = as.numeric(gsub("%", "", obey)) / 100) # using gsub to remove the %s and divided the values by 100 so they are now all decimals
+
+str(intel) # have a look
+```
+There is no warning generated for intel during the converting process, which means there is highly likely no other forms of restroing NAs like those in body
+
+
+### Brain
+Now Brain
+```{r}
+brain <- brain %>%
+mutate(`Breed name` = as.factor(`Breed name`)) %>%
+rename(breed = `Breed name`,
+       brain_volume = `Brain volume (cm3)`)
+
+skim(brain) # using skim() to summarise dataset
+```
+
+
+## New Column
+To facilitate further anaslysis, I need to have one more column: average weight
+```{r}
+body <- body %>% mutate(weight_lbs = (weight_low_lbs + weight_high_lbs)/2)
+head(body)
+```
+
+
+## Merging datasets
+lets merge those tables. 
+
+There are two major things need to be solved: 1. consistency of species name across three datasets 2. missing data points for specific species given inconsistent observation numbers for each table (could be body size, brain volume or intelligence)
+
+first lets compare breed names from each dataset to see how many are overlapping 
+```{r}
+# Create a list of datasets
+datasets <- list(body = body, brain = brain, intel = intel) # Store the datasets in a list for easy iteration
+
+# now establish a function to calculate the intersection of breeds between two datasets
+calculate_intersection <- function(dataset1, dataset2) {
+  intersect(dataset1$breed, dataset2$breed)
+}
+
+# Initialize a list to store results
+overlapping_breeds_list <- list() # creating an empty list to store overlapping breeds for each comparison
+
+# Compare each pair of datasets
+dataset_names <- names(datasets) # take the names of the datasets
+for (i in 1:(length(datasets)-1)) { #loop through each dataset except the last one
+  for (j in (i+1):length(datasets)) { #loop through each dataset after the current one to avoid self comparison
+    name1 <- dataset_names[i] # take the name of the first dataset
+    name2 <- dataset_names[j] #take Get the name of the second dataset
+    overlap <- calculate_intersection(datasets[[name1]], datasets[[name2]]) # calculating overlapping breeds
+    overlapping_breeds_list[[paste(name1, name2, sep = "_and_")]] <- overlap # store the result in the list with a lovely little name
+  }
+}
+
+# Calculate overlapping breeds for all three datasets
+overlapping_breeds_all_three <- Reduce(intersect, lapply(datasets, function(x) x$breed)) #find common breeds among all three datasets using reduce and intersect
+overlapping_breeds_list[["all_three"]] <- overlapping_breeds_all_three #store the result in the list with the name "all_three"
+
+# Print the results
+for (name in names(overlapping_breeds_list)) {  #loop through each element in the result list
+  cat("\nOverlapping breeds for", name, ":\n") #print headers with the name of two breeds in comparison
+  print(overlapping_breeds_list[[name]]) #print the list of overlapping breeds
+  cat("Number of overlapping breeds:", length(overlapping_breeds_list[[name]]), "\n") #print the count of overlapping breeds
+}
+```
+
+Seeing that there is only 60 mutural breeds across the three datasets and 105 between body and intel, I decided to have two datasets to run different analyses, one for the relationship between body size (measured by weight) and intelligence, merging intel and body, another one for exploring the role of brain volume, merging intel, body and brain. I will explore the relationship between body size (height and weight) and intelligence first using the former dataset, and then explore the role of brain volume using the second dataset.
+
+```{r}
+lm_data <- inner_join(intel, body, by = "breed")
+
+
+brain_data <- inner_join(lm_data, brain, by = "breed")
+
+
+glimpse(lm_data)
+
+glimpse(brain_data)
+```
+# Analysis one - relationship between body size and intelligence
+
+## Data summarisation
+worth noting here is that reps are ordinal
+
+```{r}
+skim(intel) # summarising intel using skim since this function can provide tons of descriptive information for one given dataset, including means, sds and missing data.
+```
+
+
+```{r}
+skim(body) # doing the same the body 
+```
+
+## Data visualisation 
+
+first I want to look into the distribution of intelligence (reps_upper and reps_lower) and relationships between reps and weight. I can't calculate average reps since they are ordinal (Johnson & Albert, 2006).
+
+
+Let's visualise the relationships between variables using ggpairs
+```{r}
+# scatter plot matrix
+ggpairs(lm_data, columns = c("reps_upper", "weight_lbs", "reps_lower"),
+        title = "Scatter Plot Matrix of Reps and Weight")
+```
+As we can see from the plot, the density plots illustrate distribution of each variable while the scatter plot shows the relationship between two variables. Pearson's r is also calculated for the three variables. Reps_lower and reps_higher seem to highly correlated while other are not. 
+
+Since correlation that involves ordinal data should use Spearman's Rank Order Correlation or polychoric correlation (Johnson & Albert, 2006), let's try both
+
+### Spearman's Rank Order Correlation
+```{r}
+spearman.test(lm_data$reps_upper, lm_data$reps_lower)
+```
+Spearman's rank order correlation shows extremely high correlation
+
+### Polychoric correlation
+```{r}
+polychor(lm_data$reps_upper, lm_data$reps_lower)
+```
+polychoric correlation also shows extremely high rho
+
+
+### Correlation between ordinal and continuous variable 
+```{r}
+
+cor(lm_data$reps_upper, lm_data$weight_lbs, method="spearman", use="pairwise.complete.obs")
+```
+```{r}
+cor(lm_data$reps_lower, lm_data$weight_lbs, method="spearman", use="pairwise.complete.obs")
+```
+Spearman's correlation show non-significant negative correlation between weight and reps (both lower and upper)
+
+For now, we can see that upper rep and lower rep are highly correlated and therefore either of them can be used individually to explore the relationship between reps (intelligence) and weight (body size) (Dowdy et al., 2011). I, from now on, use reps upper to represent both lower and upper.
+
+
+
+Now let's visualise the relationship between weight and reps in a more detailed way
+```{r}
+ggplot(lm_data, aes(reps_upper, weight_lbs)) +
+geom_point() +
+geom_smooth(method = "lm")+
+scale_y_continuous(name = "Weight (lbs)") +
+scale_x_continuous(name = "Repetition needed to understand new command") +
+theme_minimal()
+```
+There is indeed no distinct relationship between those two. However, let's move on to model building anyway.
+
+
+## Ordinal Regression 
+Now let's build an ordinal model to explore the relationship between weight (body size) and reps (intelligence)
+
+I wish to use ordinal models within the Bayesian framework. Analyzing ordinal data with statistical models that assume metric variables, such as t-tests and analysis of variance, can lead to several issues, a) low rates of correct detection, distorted effect-size estimates, inflated Type I error rates, and inversions of group differences, b) ordinal responses may be nonnormal, especially if extreme values are frequently present, c) the variances of the unobserved variables underlying the observed ordinal responses may vary across groups and conditions, which cannot be accounted for in the ordinal-as-metric approach (Liddell & Kruschke, 2018). Bayesian approaches could offset those negative sides by providing full posterior distributions for parameters, allowing for a more comprehensive understanding of parameter uncertainty (Bürkner & Vuorre, 2019).
+
+Accroding to Bürkner and Vuorre (2019), there are three classic ordinal models based on Bayesian framework: cumulative, sequential and Adjacent-category models.
+The cumulative model posits that the observed ordinal variableY, representing the opinion rating, stems from the categorization of an non-observable continuous variable. The model also assumes the existence thresholds that divide the latent variable into multiple observable, ordered categories of Y.
+
+Sequential models assume that for each category there is a latent continuous variable that determines the transition between two levels of the DV. Bürkner and Vuorre (2019) argues that when a response is the result of a sequential process, where a higher response category is possible only after all lower categories are achieved, the sequential model is more appropriate (Tutz, 1990). 
+
+Adjacent-category models are extensively utilized in item response theory and feature prominently in numerous large-scale assessments. Unlike cumulative and sequential models, these models do not easily align with a natural underlying process. Therefore, they are normally due to convenience rather than practical specific reasons.
+
+In this case, the measure "repetitions needed to understand new commands" is suitable for sequesntial models since the transition between two repetitions are assumed to based on low intelligence (Arden & Adams, 2016). Let's fit the data into a sequential model
+
+
+
+
+this model cannot be knitted directly due to techinical issues which are still to be sloved by technical people, same as the assumption checks
+
+```{r}
+
+  #lm_data <- lm_data %>% mutate(reps_upper = as.ordered(reps_upper))
+
+
+  #prior_weight <- prior(normal(0, 5), class = 'b') + 
+
+#specifies a normal prior distribution for weight with a mean of 0 and a standard deviation of 5 for the regression coefficients as suggested by Bürkner and Vuorre (2019)
+  
+  #prior(normal(0, 5), class = 'Intercept') 
+#specifies a normal prior distribution with a mean of 0 and a standard deviation of 5 for the intercept as suggested by Bürkner and Vuorre (2019)
+
+#fit_seq_model <- brm( #use the brm::brms to fit a Bayesian regression model
+  #reps_upper ~ weight_lbs, 
+#sets reps_upper as the dependent variable and weight_lbs as the independent variable
+  #data = lm_data,
+  #family = sratio('cloglog'), 
+#specifies the use of a sequential ratio model with a complementary log-log link function, which is more appropriate for skewed data or when the event rate changes sharply (Arden & Adams, 2016). In this case, the relationship between intelligence and repetition should increase sharply when the number of repetition goes very high.
+  #prior = prior_weight,
+  #seed = 123)  #setting a seed for reproducibility
+```
+
+### Assumption check
+
+Assumption check for sequential ordinal linear model includes check for proportional odds assumption, Linearity and independence of observations.
+
+Among those, independence of observations has been met since the data was collected independently for each breed.
+
+#### Proportional odds assumption
+```{r}
+#pred_probs <- predict(fit_seq_model, type = "response")
+#lm_data$predicted <- apply(pred_probs, 1, which.max)
+
+#ggplot(lm_data, aes(x = as.numeric(reps_upper), y = predicted)) +
+  #geom_jitter(width = 0.2, height = 0.2, alpha = 0.3) +
+  #labs(title = "Predicted vs Observed Categories",
+       #x = "Observed reps_upper",
+       #y = "Predicted Category") +
+  #theme_minimal()
+```
+This looks alright since a consistent spread around the diagonal line where the predicted category matches the observed category. Significant deviation or clustering away from this line could suggest that the model might not fit all categories equally well.
+
+
+#### Linearity
+```{r}
+#pred_probs_d <- as.data.frame(pred_probs)
+#pred_probs_d$weight_lbs <- lm_data$weight_lbs
+
+#ggplot(pred_probs_d, aes(x = weight_lbs)) +
+  #geom_point(aes(y = pred_probs_d[,1]), color = "blue", alpha = 0.6) +
+  #geom_point(aes(y = pred_probs_d[,2]), color = "red", alpha = 0.6) +
+  #geom_point(aes(y = pred_probs_d[,3]), color = "green", alpha = 0.6) +
+  #geom_point(aes(y = pred_probs_d[,4]), color = "purple", alpha = 0.6) +
+  #geom_point(aes(y = pred_probs_d[,5]), color = "orange", alpha = 0.6) +
+  #labs(title = "Predicted Probabilities vs Weight",
+       #x = "Weight (lbs)",
+       #y = "Predicted Probability") +
+  #theme_minimal()
+```
+This looks alright as well since smooth transitions of dots across levels of weight are present in this plot 
+
+
+```{r}
+# Print the summary of the model
+#summary(fit_seq_model)
+```
+
+The sequential ordinal regression model with the aid of 'brms' package (version 2.21), using reps_upper as the dependent variable and weight_lbs as the independent variable, indicates that weight_lbs does not have a significant impact on reps_upper. The intercepts represent the thresholds separating the categories of reps_upper, with values of -2.67, -1.84, -1.04, -0.16, and 0.09, suggesting that lower categories are more likely when weight_lbs is zero. The coefficient for weight is effectively zero (Estimate = 0.00, Est.Error = 0.00), with a 95% confidence interval of -0.00 to 0.01, indicating no statistically significant relationship. The model diagnostics show Rhat values of 1.00 and large effective sample sizes (Bulk_ESS = 5797 to 6138 and Tail_ESS = 2774 to 3532), confirming that the model has converged well. Therefore, while the model is well-fitted, weight_lbs does not meaningfully predict reps_upper in this dataset. That is, the relationship between body size (measured as weight) and intelligence (measured as repetitions needed to understand new commands) is not found significant.
+
+
+### Ordinal logistic regression
+Another way to do this is ordinal logistic regression followed by likelihood ratio test
+```{r}
+
+ lm_data <- lm_data %>% mutate(reps_upper = as.ordered(reps_upper))
+a1_olm <- polr(reps_upper ~ weight_lbs, data = lm_data, Hess = TRUE) #building the ordinal logistic regression model with reps as DV, weight as IV. Set hess = True because i want the Hessian matrix to be calculated, which allows for the computation of standard errors, which is crucial for construct confidence intervals and testing parameters
+
+a1_olm_null <- polr(reps_upper ~ 1, data = lm_data, Hess = TRUE)
+
+
+anova(a1_olm, a1_olm_null)
+
+```
+Looks like the relationship is yet to be found significant. 
+
+
+#### Assumption check
+
+##### Proportional odds Assumption
+Assumption check for this model is identical to the Bayesian one. Brant test is used
+```{r}
+brant(a1_olm)
+```
+This looks okay. The p-values for the omnibus test and weight are both 0.08. This is greater than the typical significance level of 0.05, indicating that we fail to reject the null hypothesis (Harrell & Harrell, 2015). Therefore, there is no significant evidence to suggest that the proportional odds assumption is violated for this model.
+
+
+
+An ordinal logistic regression analysis to examine the relationship between intelligence (measured as repetition needed to understand new commands) and body size (measured as weight) with aid of 'MASS' package (version 7.360). The Hessian matrix was calculated to obtain standard errors, enabling confidence intervals and hypothesis testing for the model parameters. The model with weight as a predictor was compared to a null model using a likelihood ratio test. The results of the test showed that the residual sum of squares for the null model was 29098, while for the model with predictor weight was 29097. The F-statistic was 0.0047 with a p-value of 0.9454, indicating no significant improvement in model fit with the inclusion of weight. This suggests that weight_lbs does not significantly affect reps_upper.
+
+
+
+# Analysis part two - the role of brain volume
+
+## Data summarisation
+```{r}
+# calculating key figures for the dataset
+brain_data_sum <- brain_data %>% summarise(median_reps_upper = median(reps_upper),
+                                           median_reps_lower = median(reps_lower), # as uasual, calculating median for ordinal data reps
+                                           mean_weight = mean(weight_lbs),
+                                           mean_brain_v = mean(brain_volume),
+                                           sd_brain_v = sd(brain_volume))
+
+head(brain_data_sum)
+```
+## Data visualisation
+
+### Relationship between all key variables 
+```{r}
+ggpairs(brain_data, columns = c("reps_upper", "weight_lbs", "reps_lower", "brain_volume"),
+        title = "Scatter Plot Matrix of Reps, Weight and brain volume")
+```
+Similar to part one, lower ranges of reps highly correlate with lower ranges
+
+### Spearman's Rank Order Correlation
+```{r}
+spearman.test(lm_data$reps_upper, lm_data$reps_lower)
+```
+Spearman's test also suggest the same thing, therefore, i can still use upper range of reps to represent reps 
+
+let's plot it again in a clearer way
+```{r}
+ggpairs(brain_data, columns = c("reps_upper", "weight_lbs", "brain_volume"),
+        title = "Scatter Plot Matrix of Reps, Weight and brain volume")
+```
+
+Addtionally, while relationships between other variables are not visually distinct, correlation between brain volume and weight seems very high 
+
+Let's plot those two 
+
+### Bubble chart
+```{r}
+ggplot(brain_data, aes(x = weight_lbs, y = brain_volume, color = as.factor(reps_upper))) +
+  geom_point(alpha = 0.6) +
+  scale_color_viridis_d() +
+  labs(title = "Bubble Chart of Brain Volume vs Weight by Height and Intelligence",
+       x = "Weight (lbs)",
+       y = "Brain Volume (cm3)",
+       size = "Height (inches)",
+       color = "Repetitions needed to understand new commands") +
+  theme_minimal()
+
+```
+
+Looking at the plot, weight and brain volume seem to highly correlate with each other while reps seem to spread out, which indicates non-significant relationship between it and other variables.
+
+### Correlation between brain volume and weight
+```{r}
+cor(brain_data$brain_volume, brain_data$weight_lbs)
+```
+
+a spearman's rho of 0.85 indicates high positive correlation between brain volume and body size (measured as weight). This differs from the results in original paper of the brain volume dataset where they found no relationship between body mass and brain volume (Garamszegi, 2023).
+
+This is relevant in model building because the correlation between brian volume and weight can cause multilinearity problem and therefore they cannot be used as predictors in the same model.
+
+Now I decide to move on to building models using single predictor - brain volume 
+
+
+## Model building
+
+### Ordinal logistic regression
+
+```{r}
+brain_data <- brain_data %>% mutate(reps_upper = as.ordered(reps_upper)) #converting reps into ordered factors
+
+a2_olm_brain_int <- polr(reps_upper ~ brain_volume, data = brain_data, Hess = TRUE) #same as part one, building the ordinal logistic regression model with reps as DV, brain volume as IV. Set hess = True because i want the Hessian matrix to be calculated, which allows for the computation of standard errors, which is crucial for construct confidence intervals and testing parameters
+
+a2_olm_brain_int_null <- polr(reps_upper ~ 1, data = brain_data, Hess = TRUE)
+
+```
+
+
+#### Assumption check
+
+##### Proportional odds Assumption
+Assumption check for this model is identical to the Bayesian one. Brant test is used
+```{r}
+brant(a2_olm_brain_int)
+```
+
+##### Linearity Test
+```{r}
+# calculate predicted probabilities
+pred_probs <- predict(a2_olm_brain_int, type = "probs")
+
+# define the categories
+categories <- as.numeric(levels(brain_data$reps_upper))
+
+#calculate fitted values as the weighted sum of the category values and their probabilities
+fitted_values <- rowSums(sweep(pred_probs, 2, categories, `*`))
+
+# calculate residuals
+residuals <- as.numeric(brain_data$reps_upper) - fitted_values
+
+# create a dataframe with residuals and predictors
+residuals_data <- data.frame(weight_lbs = brain_data$weight_lbs, brain_volume = brain_data$brain_volume, residuals = residuals)
+
+# plot residuals for weight_lbs
+ggplot(residuals_data, aes(x = weight_lbs, y = residuals)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "loess", color = "blue") + # using loess as a flexible method which combines multiple regression models in a k-nearest-neighbor-based meta-model
+  labs(title = "Residuals of Weight (lbs)",
+       x = "Weight (lbs)",
+       y = "Residuals") +
+  theme_minimal()
+
+# plot residuals for brain_volume
+ggplot(residuals_data, aes(x = brain_volume, y = residuals)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "loess", color = "blue") +
+  labs(title = "Residuals of Brain Volume (cm³)",
+       x = "Brain Volume (cm³)",
+       y = "Residuals") +
+  theme_minimal()
+
+```
+linearity seems to be violated since the plots show systemtic relationship between residuals and the variables, which suggests a non-linear relationship. However, let's leave it for now and move on to likelihood ratio test. If the relationship is found significant, further non-linear analysis inlcuding logistic models could be used.
+
+
+#### likelihood ratio test
+```{r}
+anova(a2_olm_brain_int, a2_olm_brain_int_null)
+```
+This does not look significant, haha, let's report it
+
+A likelihood ratio test was conducted to assess the impact of using brain volume as a predictor in the ordinal logistic regression model for reps_upper with aid of 'MASS' package (version 7.360). Model contained predictor brain volume had a residual deviance of 198.0955 with 54 degrees of freedom, while null model had a residual deviance of 196.1110 with 53 degrees of freedom. The likelihood ratio statistic was 1.98443, with a p-value of 0.1589245. Since the p-value is greater than 0.05, we fail to reject the null hypothesis that the simpler model without predictor brain volume is sufficient. Therefore, adding brain_volume does not significantly improve the model fit, suggesting that brain volume does not have a significant effect on the response variable reps_upper in this analysis.
+
+### Simple regression on brain volume (DV) and weight (IV)
+Since the orgnial paper failed to report the predictor role of weight to brain volume, I now build a linear model between those two to challange the original paper, given that we have strong correlation between brain volume and weight
+
+```{r}
+a2_lm_brain_weight <- lm(brain_volume ~ weight_lbs,
+                         data = brain_data)
+
+```
+#### Assumption check 
+assumptions include homogeneity, normality and linearity need to be checked
+```{r}
+check_model(a2_lm_brain_weight)
+```
+They all look okay
+
+#### Likelihood ratio test
+```{r}
+a2_lm_brain_weight_null <- lm(brain_volume ~ 1,
+                         data = brain_data)
+
+anova(a2_lm_brain_weight_null, a2_lm_brain_weight)
+```
+They look very significant yes. let's report this
+
+
+```{r}
+summary(a2_lm_brain_weight)
+```
+A linear regression analysis to explore the relationship between brain volume and weight. The regression model revealed a significant positive relationship between weight and brain volume, with an estimated coefficient of 0.51729 (SE = 0.04, t = 12.00, p < .001). This suggests that, on average, each additional pound of weight is associated with an increase of approximately 0.51729 cm3 in brain volume. 
+
+The model explained approximately 71.64% of the variance in brain volume (R2 = 0.716, Adjusted R2 = 0.711), with a residual standard error of 10.33 on 57 degrees of freedom. The F-statistic was 144 (p < .001), indicating that the model was highly significant overall.
+
+Additionally, a likelihood ratio test was conducted to compare the null model (with only an intercept) to the model including weight_lbs. The test revealed a significant improvement in model fit with the inclusion of weight_lbs (LR stat. = 143.99, p < .001), further confirming that weight is a significant predictor of brain volume.
+
+
+
+# Analysis part three - challanging the measure of dog intelligence
+
+
+The variable dog intelligence was measure uinsg "repetitions needed to understand new commands". The orignal dataset also contains the percentage of obidience at first command. Here I argue that the measure of intelligence is potentilly affected by obidence and therefore is less valid in measuring intelligence.
+
+## Data visualisation
+
+### Scatter plot
+```{r}
+ggplot(lm_data, aes(reps_upper, obey)) +
+geom_jitter() +
+scale_y_continuous(name = "Obey") +
+scale_x_discrete(name = "Repetition needed to understand new command") +
+theme_minimal()
+```
+It can be seen that the obey and reps seem to correlate with each other
+
+### Spearman's Rank Order Correlation
+```{r}
+spearman.test(lm_data$reps_upper, lm_data$obey)
+```
+
+A Spearman's rank correlation test was conducted with the aid of 'pspearman' package (version 0.31) to assess the relationship between the number of repetitions needed to understand a command (reps_upper) and the obedience (obey) among different dog breeds. The test indicated a statistically significant association between reps_upper and obey (S = 285760, r = -1, p < .001). This suggests that the obedience of dog breeds is significantly associated with the number of repetitions needed to understand a command.
+
+ 
+Along with failure in reporting the relationship between brain volume, a measure that is strongly linked with dog intelligence previously (Horschler et al., 2019), and repetition needed to "understand" new commands, the relationship between likelihood of obey at first command and this measure of intelligence could suggest that the measure is potentilly noisy and is affected by obedience to a certain extent. Or rather, the measure is, in fact, more of a measure of obedience rather than intelligence as behavrioual obervations of "understand" new commands are indeed affected by obedience (Arhant et al., 2010). Overall, these results suggest reconsideration of this measure of intelligence. Further exploration can take well-established proxy measures of inelligence like brain volume as an approach of validification.
+
+
+
+# References 
+
+Arden, R., & Adams, M. J. (2016). A general intelligence factor in dogs. Intelligence, 55, 79-85.
+
+Arhant, C., Bubna-Littitz, H., Bartels, A., Futschik, A., & Troxler, J. (2010). Behaviour of smaller and larger dogs: Effects of training methods, inconsistency of owner behaviour and level of engagement in activities with the dog. Applied Animal Behaviour Science, 123(3-4), 131-142.
+
+Belin, T. R. (2009). Missing data: what a little can do, and what researchers can do in response. American journal of ophthalmology, 148(6), 820-822.
+
+Bürkner P-C, Vuorre M. Ordinal Regression Models in Psychology: A Tutorial. Advances in Methods and Practices in Psychological Science. 2019;2(1):77-101. doi:10.1177/2515245918823199
+
+Coren, S. (2006). The intelligence of dogs: A guide to the thoughts, emotions, and inner lives of our canine companions. Simon and Schuster.
+
+Dowdy, S., Wearden, S., & Chilko, D. (2011). Statistics for research. John Wiley & Sons.
+
+Friedmann, E., Katcher, A. H., Lynch, J. J., & Thomas, S. A. (1980). Animal companions and one-year survival of patients after discharge from a coronary care unit. Public health reports, 95(4), 307.
+
+Galsworthy, M. J., Arden, R., & Chabris, C. F. (2013). Animal models of general cognitive ability for genetic research into cognitive functioning. In Behavior genetics of cognition across the lifespan (pp. 257-278). New York, NY: Springer New York.
+
+Garamszegi, Laszlo Zsolt (2023). Endocasts and brain volume of dogs [Dataset]. Dryad. https://doi.org/10.5061/dryad.nzs7h44wn
+
+Harrell, Jr, F. E., & Harrell, F. E. (2015). Ordinal logistic regression. Regression modeling strategies: with applications to linear models, logistic and ordinal regression, and survival analysis, 311-325.
+
+Hecht, E. E., Smaers, J. B., Dunn, W. D., Kent, M., Preuss, T. M., & Gutman, D. A. (2019). Significant neuroanatomical variation among domestic dog breeds. Journal of Neuroscience, 39(39), 7748-7758.
+
+
+Horschler, D. J., Hare, B., Call, J., Kaminski, J., Miklósi, Á., & MacLean, E. L. (2019). Absolute brain size predicts dog breed differences in executive function. Animal cognition, 22, 187-198.
+
+Johnson, V. E., & Albert, J. H. (2006). Ordinal data modeling. Springer Science & Business Media.
+
+Kirkwood, J. K. (1985). The influence of size on the biology of the dog. Journal of Small Animal Practice, 26(2), 97-110.
+
+Lane, D. R., McNicholas, J., & Collis, G. M. (1998). Dogs for the disabled: Benefits to recipients and welfare of the dog. Applied Animal Behaviour Science, 59(1-3), 49-60.
+
+Liddell T., Kruschke J. K. (2018). Analyzing ordinal data with metric models: What could possibly go wrong? Journal of Experimental Social Psychology, 79, 328–348.
+
+Linder, D. E., Santiago, S., & Halbreich, E. D. (2021). Is there a correlation between dog obesity and human obesity? Preliminary findings of overweight status among dog owners and their dogs. Frontiers in Veterinary Science, 8, 654617.
+
+McGreevy, P. D., Georgevsky, D., Carrasco, J., Valenzuela, M., Duffy, D. L., & Serpell, J. A. (2013). Dog behavior co-varies with height, bodyweight and skull shape. PloS one, 8(12), e80529.
+
+McNicholas, J., Gilbey, A., Rennie, A., Ahmedzai, S., Dono, J. A., & Ormerod, E. (2005). Pet ownership and human health: a brief review of evidence and issues. Bmj, 331(7527), 1252-1254.
+
+Salt, C., Morris, P. J., German, A. J., Wilson, D., Lund, E. M., Cole, T. J., & Butterwick, R. F. (2017). Growth standard charts for monitoring bodyweight in dogs of different sizes. PLoS One, 12(9), e0182064.
+
+Warden, C. J., & Warner, L. H. (1928). The sensory capacities and intelligence of dogs, with a report on the ability of the noted dog" Fellow" to respond to verbal stimuli. The Quarterly Review of Biology, 3(1), 1-28.
+
+Voss, K., Galeandro, L., Wiestner, T., Haessig, M., & Montavon, P. M. (2010). Relationships of body weight, body size, subject velocity, and vertical ground reaction forces in trotting dogs. Veterinary Surgery, 39(7), 863-869.
+
